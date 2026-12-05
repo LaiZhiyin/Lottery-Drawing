@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080f20">
+  <meta name="description" content="北京大学学生舞蹈团「冬序·舞间」舞蹈沙龙现场抽奖">
+  <title>冬序·舞间 · 现场抽奖</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="font/方正兰亭超细黑简体.TTF" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" as="image" href="assets/moon-stage.png">
+  <link rel="preload" as="image" href="assets/dialog-frame.png">
+  <script src="model.js" defer></script>
+  <script src="stage.js" defer></script>
+  <script src="sound.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="theatre" aria-label="抽奖舞台" aria-describedby="stage-keys">
+    <p id="stage-keys" class="sr-only">按空格进入预告、开始本轮抽奖或从本轮名单继续。右下角可以查看结果、打开设置和切换全屏。</p>
+    <div class="stage" id="stage" data-phase="opening" tabindex="-1">
+      <div class="moon-scenery" id="moon-scenery" aria-hidden="true"></div>
+      <div class="stage-shade" aria-hidden="true"></div>
+      <div class="snowfield" id="snowfield" aria-hidden="true"></div>
+      <div class="reveal-light" id="reveal-light" aria-hidden="true"></div>
+      <div class="ribbon-bed" aria-hidden="true"></div>
+      <div class="stage-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+      <div class="stage-brand" data-size="medium"><span class="emblem" id="stage-brand-logo" aria-hidden="true"></span><span id="stage-brand-title">北京大学学生舞蹈团</span></div>
+      <p class="stage-event-title" id="stage-event-title" data-size="medium">舞蹈沙龙·现场抽奖</p>
+      <section class="stage-content stage-opening" id="opening-scene" aria-labelledby="opening-title">
+        <h1 class="opening-title" id="opening-title" aria-label="冬序·舞间">
+          <span class="title-fallback" aria-hidden="true">冬序 · 舞间</span>
+          <span class="title-art" aria-hidden="true"><img id="calligraphy" src="主题图概念稿.png" alt=""></span>
+        </h1>
+        <button class="opening-start" id="start-show" type="button">开始抽奖</button>
+        <p class="stage-guidance" id="opening-guidance">按空格 进入第一轮</p>
+      </section>
+
+      <section class="stage-content stage-panel framed-surface stage-brief" id="round-overview" aria-labelledby="brief-award" hidden>
+        <p class="round-index" id="brief-index"></p>
+        <h2 class="stage-award" id="brief-award"></h2>
+        <dl class="brief-details">
+          <div><dt>本轮奖品</dt><dd class="stage-gift" id="brief-gift"></dd></div>
+          <div><dt>本轮名额</dt><dd id="stage-round-count"></dd></div>
+        </dl>
+        <p class="stage-guidance">按空格 开始本轮抽奖</p>
+      </section>
+
+      <section class="stage-content stage-draw" id="draw-scene" aria-labelledby="stage-award" hidden>
+        <header class="draw-head">
+          <p class="round-index" id="draw-index"></p>
+          <h2 id="stage-award" class="stage-award"></h2>
+          <p class="stage-gift" id="stage-gift" hidden></p>
+        </header>
+        <div class="draw-display">
+          <div id="reel" class="reel" aria-hidden="true">
+            <div class="reel-cells" id="reel-cells"></div>
+          </div>
+          <div class="reel-window" aria-hidden="true"></div>
+          <p class="settled-name" id="settled-name" hidden></p>
+        </div>
+        <div class="draw-foot">
+          <div class="draw-marks" id="draw-marks" aria-hidden="true"></div>
+          <p class="stage-progress" id="stage-progress"></p>
+        </div>
+      </section>
+
+      <section class="stage-content stage-panel framed-surface stage-round-result" id="round-result" aria-labelledby="round-award" hidden>
+        <header class="draw-head">
+          <p class="round-index" id="result-index"></p>
+          <h2 class="stage-award" id="round-award"></h2>
+          <p class="stage-gift" id="round-gift" hidden></p>
+        </header>
+        <ul class="winner-grid scroll-region" id="winner-grid" aria-label="本轮获奖名单" tabindex="0"></ul>
+        <p class="stage-guidance" id="stage-guidance"></p>
+      </section>
+
+      <section class="stage-content stage-panel framed-surface stage-total" id="total-scene" aria-labelledby="total-title" hidden>
+        <header class="draw-head">
+          <h2 class="stage-award" id="total-title">全场获奖名单</h2>
+          <p class="round-index" id="total-count"></p>
+        </header>
+        <div class="stage-results-groups scroll-region" id="stage-results-groups" tabindex="0" role="region" aria-label="各奖项的获奖名单"></div>
+        <p class="stage-guidance">按空格 返回首页</p>
+      </section>
+      <p class="sr-only" id="stage-announcement" role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
+  </main>
+  <canvas class="cursor-trail" id="cursor-trail" aria-hidden="true"></canvas>
+
+  <nav class="stage-tools" aria-label="舞台工具">
+    <button class="stage-tool" type="button" id="show-results" aria-label="结果" title="结果"><img src="assets/control-results.png" alt="" aria-hidden="true"></button>
+    <button class="stage-tool" type="button" id="show-settings" aria-label="设置" title="设置"><img src="assets/control-settings.png" alt="" aria-hidden="true"></button>
+    <button class="stage-tool" type="button" id="fullscreen" aria-label="全屏" title="全屏"><img src="assets/control-fullscreen.png" alt="" aria-hidden="true"></button>
+  </nav>
+
+  <dialog class="overlay framed-surface settings-dialog" id="settings" aria-labelledby="settings-title">
+    <header class="overlay-header">
+      <h2 id="settings-title">设置</h2>
+      <form method="dialog"><button type="submit" class="icon-button overlay-close" aria-label="关闭设置">×</button></form>
+    </header>
+    <div class="major-tabs" id="settings-tabs" role="tablist" aria-label="设置分类">
+      <button type="button" id="tab-awards" role="tab" aria-controls="panel-awards" aria-selected="true" data-tab="awards">奖项设置</button>
+      <button type="button" id="tab-order" role="tab" aria-controls="panel-order" aria-selected="false" tabindex="-1" data-tab="order">顺序设置</button>
+      <button type="button" id="tab-people" role="tab" aria-controls="panel-people" aria-selected="false" tabindex="-1" data-tab="people">名单设置</button>
+      <button type="button" id="tab-speed" role="tab" aria-controls="panel-speed" aria-selected="false" tabindex="-1" data-tab="speed">速度设置</button>
+      <button type="button" id="tab-sound" role="tab" aria-controls="panel-sound" aria-selected="false" tabindex="-1" data-tab="sound">声音设置</button>
+      <button type="button" id="tab-history" role="tab" aria-controls="panel-history" aria-selected="false" tabindex="-1" data-tab="history">历史数据</button>
+      <button type="button" id="tab-theme" role="tab" aria-controls="panel-theme" aria-selected="false" tabindex="-1" data-tab="theme">主题设置</button>
+    </div>
+    <div class="overlay-scroll" id="settings-scroll">
+      <section id="panel-awards" role="tabpanel" aria-labelledby="tab-awards">
+        <div class="section-heading">
+          <div><h3>奖项与奖品</h3><p class="hint">按等级排列，奖品名称可留空。</p></div>
+          <button class="secondary-button" type="button" id="add-award" data-lock>＋ 新增奖项</button>
+        </div>
+        <form id="awards-form">
+          <div class="award-editor" id="award-editor"></div>
+          <p class="empty-state" id="empty-awards" hidden>点击「新增奖项」设置本场的奖项。</p>
+        </form>
+      </section>
+
+      <section id="panel-order" role="tabpanel" aria-labelledby="tab-order" hidden>
+        <div class="order-layout">
+          <div class="queue-panel">
+            <div class="section-heading">
+              <div><h3>开奖顺序</h3><p class="hint">拖动未抽轮次排序，也可用上下按钮。</p></div>
+            </div>
+            <div class="queue-progress" id="queue-progress" aria-live="polite"></div>
+            <ol class="queue-list" id="queue-list" aria-label="开奖轮次"></ol>
+          </div>
+          <form class="batch-form" id="batch-form">
+            <h3>每轮人数</h3>
+            <p class="hint">同一轮内逐人揭晓，停留时间可在「速度设置」中调整。尾轮补足剩余名额。</p>
+            <div class="batch-fields" id="batch-fields"></div>
+          </form>
+        </div>
+      </section>
+
+      <section id="panel-people" role="tabpanel" aria-labelledby="tab-people" hidden>
+        <form id="people-form" class="people-form">
+          <label for="people-input">添加姓名</label>
+          <textarea id="people-input" rows="3" placeholder="输入姓名，或粘贴一列名单" required data-lock></textarea>
+          <p class="hint">可用换行或逗号分隔。同名可在姓名后加编号。</p>
+          <div class="form-footer">
+            <label class="checkbox-label"><input type="checkbox" id="replace-people" data-lock>替换当前名单</label>
+            <button type="submit" class="primary-button" id="save-people" data-lock>加入名单</button>
+          </div>
+        </form>
+        <div class="section-heading people-heading"><h3>参与名单</h3><span class="hint" id="people-total"></span></div>
+        <ul class="people-list" id="people-list"></ul>
+        <p class="empty-state" id="empty-people" hidden>把名单粘贴到上方，或逐个加入姓名。</p>
+      </section>
+
+      <section id="panel-speed" role="tabpanel" aria-labelledby="tab-speed" hidden>
+        <form id="speed-form" class="speed-settings">
+          <section class="settings-card speed-stay-card">
+            <h3>中奖名字停留时间</h3>
+            <p class="hint">每位中奖者揭晓后，舞台保留姓名的时间。</p>
+            <label class="range-label" for="winner-dwell">停留时长 <output id="winner-dwell-value" for="winner-dwell">2 秒</output></label>
+            <input type="range" id="winner-dwell" min="1" max="5" step="1" value="2" data-lock>
+            <div class="range-ticks" aria-hidden="true"><span>1 秒</span><span>2 秒</span><span>3 秒</span><span>4 秒</span><span>5 秒</span></div>
+          </section>
+          <section class="settings-card speed-choice-card">
+            <h3>抽奖动画速度</h3>
+            <p class="hint">设定名字轮盘从开始滚动到缓缓落定的时长。</p>
+            <div class="speed-options" role="radiogroup" aria-label="抽奖动画速度">
+              <label><input type="radio" name="animation-speed" value="slow" data-lock><span>慢速</span><small>舒缓</small></label>
+              <label><input type="radio" name="animation-speed" value="medium" data-lock><span>中等</span><small>从容</small></label>
+              <label><input type="radio" name="animation-speed" value="fast" data-lock><span>快速</span><small>默认</small></label>
+              <label><input type="radio" name="animation-speed" value="ultra" data-lock><span>超快速</span><small>明快</small></label>
+            </div>
+          </section>
+        </form>
+      </section>
+
+      <section id="panel-sound" role="tabpanel" aria-labelledby="tab-sound" hidden>
+        <div class="sound-layout">
+          <section class="settings-card">
+            <h3>音效设置</h3>
+            <p class="hint">轮盘由快到慢的节拍，以及名字停稳的提示音。</p>
+            <label class="switch-line"><span>启用音效</span><input id="effect-enabled" type="checkbox" role="switch" checked></label>
+            <label class="range-label" for="effect-volume">音效音量 <output id="effect-percent" for="effect-volume">80%</output></label>
+            <input type="range" id="effect-volume" min="0" max="100" value="80">
+            <button type="button" class="secondary-button" id="test-effect">试听音效</button>
+          </section>
+          <section class="settings-card">
+            <h3>背景音乐设置</h3>
+            <form class="music-form" id="music-form">
+              <label class="switch-line"><span>播放背景音乐</span><input id="music-enabled" type="checkbox" role="switch" checked></label>
+              <label class="field" for="music-track">选择曲目
+                <select id="music-track"><option value="">选择背景音乐</option></select>
+              </label>
+              <label class="range-label" for="music-volume">背景音乐音量 <output id="music-percent" for="music-volume">35%</output></label>
+              <input type="range" id="music-volume" min="0" max="100" value="35">
+              <div class="form-footer"><p class="hint" id="music-status" role="status">背景音乐已关闭</p></div>
+            </form>
+            <div class="import-actions">
+              <button type="button" class="secondary-button" id="import-files-button">添加 MP3</button>
+              <button type="button" class="secondary-button" id="import-folder-button">从文件夹导入</button>
+              <input type="file" id="import-files" accept=".mp3,audio/mpeg" multiple hidden>
+              <input type="file" id="import-folder" webkitdirectory multiple hidden>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+        <p class="empty-state" id="history-empty">抽奖完成或重新开始后，可在这里查看已揭晓的结果。</p>
+        <div class="history-layout" id="history-layout" hidden>
+          <div>
+            <h3 class="history-heading">最近 5 次抽奖</h3>
+            <ul class="history-runs" id="history-runs" aria-label="历史抽奖记录"></ul>
+          </div>
+          <section aria-labelledby="history-title">
+            <h3 class="history-heading" id="history-title">获奖名单</h3>
+            <p class="history-summary hint" id="history-summary" aria-live="polite"></p>
+            <div class="history-results" id="history-results"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="panel-theme" role="tabpanel" aria-labelledby="tab-theme" hidden>
+        <form id="theme-form" class="theme-settings">
+          <div class="section-heading">
+            <div><h3>舞台主题</h3><p class="hint">更换背景和两侧标题，为不同组织定制现场画面。</p></div>
+          </div>
+          <div class="theme-layout">
+            <div class="theme-fields">
+              <label class="field" for="theme-left-title">左上角小标题
+                <input id="theme-left-title" type="text" maxlength="60" required autocomplete="off" value="北京大学学生舞蹈团">
+              </label>
+              <label class="field" for="theme-right-title">右侧抽奖标题
+                <input id="theme-right-title" type="text" maxlength="60" required autocomplete="off" value="舞蹈沙龙·现场抽奖">
+              </label>
+              <div class="title-size-controls">
+                <label class="field" for="theme-left-size">左上角标题字号
+                  <select id="theme-left-size"><option value="small">小</option><option value="medium">中</option><option value="large">大</option></select>
+                </label>
+                <label class="field" for="theme-right-size">右侧标题字号
+                  <select id="theme-right-size"><option value="small">小</option><option value="medium">中</option><option value="large">大</option></select>
+                </label>
+              </div>
+              <div class="theme-image-controls logo-controls">
+                <label class="field" for="theme-logo">左上角 Logo
+                  <input id="theme-logo" type="file" accept="image/png,image/jpeg,image/webp">
+                </label>
+                <div class="logo-preview-row">
+                  <span class="emblem" id="theme-logo-preview" aria-hidden="true"></span>
+                  <p class="hint" id="theme-logo-status" role="status">当前使用北京大学学生舞蹈团红色 Logo。</p>
+                  <button class="secondary-button" type="button" id="clear-theme-logo">恢复默认 Logo</button>
+                </div>
+              </div>
+              <div class="theme-image-controls">
+                <label class="field" for="theme-background">主题背景图
+                  <input id="theme-background" type="file" accept="image/png,image/jpeg,image/webp">
+                </label>
+                <p class="hint" id="theme-image-status" role="status">使用内置月下主题背景。</p>
+                <div class="theme-image-actions">
+                  <button class="secondary-button" type="button" id="clear-theme-background">恢复默认背景</button>
+                </div>
+              </div>
+            </div>
+            <div class="theme-preview-wrap">
+              <p class="field-label">背景预览</p>
+              <div class="theme-preview" id="theme-preview" role="img" aria-label="舞台背景预览">
+                <div class="theme-preview-brand"><span class="emblem" id="theme-preview-logo" aria-hidden="true"></span><span id="theme-preview-left">北京大学学生舞蹈团</span></div>
+                <small id="theme-preview-right">舞蹈沙龙·现场抽奖</small>
+                <span class="theme-preview-title">冬序 · 舞间</span>
+              </div>
+              <p class="hint">建议使用横向高清图片，上传后会自动压缩并储存在此浏览器。</p>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+    <p class="overlay-notice" id="settings-notice" role="status" hidden></p>
+    <footer class="settings-footer">
+      <p class="autosave-status" id="autosave-status" role="status" aria-live="polite">设置会自动保存</p>
+      <button type="button" class="quiet-button" id="open-projector">打开投屏窗口</button>
+      <div class="settings-actions">
+        <button type="button" class="secondary-button" id="restart-draw">重新开始抽奖</button>
+        <button type="button" class="quiet-button reset-button" id="factory-reset">恢复出厂设置</button>
+      </div>
+    </footer>
+  </dialog>
+
+  <dialog class="overlay framed-surface results-dialog" id="results" aria-labelledby="results-title">
+    <header class="overlay-header">
+      <h2 id="results-title">抽奖结果</h2>
+      <form method="dialog"><button type="submit" class="icon-button overlay-close" aria-label="关闭结果">×</button></form>
+    </header>
+    <div class="overlay-scroll result-body">
+      <p class="results-progress" id="results-progress"></p>
+      <div class="result-cards" id="result-cards"></div>
+    </div>
+  </dialog>
+
+  <dialog class="overlay framed-surface confirm-dialog" id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
+    <h2 id="reset-title">确认操作</h2>
+    <p id="reset-description"></p>
+    <form method="dialog" class="panel-actions">
+      <button class="secondary-button" type="submit" value="cancel" autofocus>取消</button>
+      <button class="primary-button" id="reset-confirm" type="submit" value="confirm">确认</button>
+    </form>
+  </dialog>
+
+  <p class="toast" id="toast" role="status" hidden></p>
+  <noscript><p class="toast">请在浏览器设置中启用 JavaScript 后重新打开抽奖页。</p></noscript>
+</body>
+</html>
