@@ -958,6 +958,9 @@ textarea { min-height: 78px; padding: 9px 10px; resize: vertical; }
 .range-label output { color: var(--ice); white-space: nowrap; }
 #test-effect { margin-top: 13px; }
 .music-form .form-footer { margin-top: 12px; }
+.music-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.music-controls button { min-width: 64px; }
+#music-status { margin: 0; }
 .import-actions { margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--line); }
 
 .theme-layout {

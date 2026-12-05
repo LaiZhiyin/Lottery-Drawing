@@ -29,6 +29,8 @@
   let pendingReset;
   let queueKey = "";
   let savedSoundKey = "";
+  let musicDraft;
+  let refreshAfterChange = false;
   let personalTracks = [];
   let themeDraft;
   const autoSaveTimers = new Map();
@@ -78,7 +80,7 @@
     autoSaveStatus("修改待自动保存");
     const timer = setTimeout(async () => {
       autoSaveTimers.delete(key);
-      if (busy) {
+      if (busy || loadingStorage) {
         scheduleAutoSave(key, actionFactory, 100);
         return;
       }
@@ -244,7 +246,7 @@
 
   function renderTrackOptions(selected = find("music-track").value) {
     const list = [...BUNDLED_TRACKS, ...personalTracks];
-    let choice = selected || state.sound.trackId;
+    let choice = selected;
     if (!list.some((track) => track.id === choice)) choice = "";
     const select = find("music-track");
     select.replaceChildren(new Option("选择背景音乐", ""));
@@ -259,9 +261,10 @@
   }
 
   function musicFields() {
-    renderTrackOptions(state.sound.trackId);
-    find("music-enabled").checked = state.sound.musicEnabled;
-    const volume = Math.round(state.sound.musicVolume * 100);
+    const sound = musicDraft ?? state.sound;
+    renderTrackOptions(sound.trackId);
+    find("music-enabled").checked = sound.musicEnabled;
+    const volume = Math.round(sound.musicVolume * 100);
     find("music-volume").value = volume;
     find("music-percent").textContent = volume + "%";
   }
@@ -451,12 +454,19 @@
     return BUNDLED_TRACKS.find((track) => track.id === id) ?? repository?.readTrack(id);
   }
 
-  function applyStoredSound(force = false) {
+  function currentSound() {
+    if (!musicDraft) return state.sound;
+    const { trackId, musicEnabled, musicVolume } = musicDraft;
+    return { ...state.sound, trackId, musicEnabled, musicVolume };
+  }
+
+  function applyStoredSound() {
     if (!audio) return;
-    const signature = JSON.stringify(state.sound);
-    if (!force && savedSoundKey === signature) return;
+    const sound = currentSound();
+    const signature = JSON.stringify(sound);
+    if (savedSoundKey === signature) return;
     savedSoundKey = signature;
-    void audio.apply(state.sound, resolveTrack);
+    void audio.apply(sound, resolveTrack);
   }
 
   function publish() {
@@ -474,7 +484,11 @@
   }
 
   async function refresh() {
-    if (!repository || busy) return;
+    if (!repository) return;
+    if (busy) {
+      refreshAfterChange = true;
+      return;
+    }
     try {
       const fetched = await repository.read();
       if (fetched.revision > state.revision) {
@@ -505,14 +519,17 @@
       const runId = state.session.id;
       state = await repository.update({ expectedRunId: runId, ...action });
       updated = state;
+      if (musicDraft === action) musicDraft = undefined;
       const runChanged = runId !== state.session.id;
       if (runChanged) forgetAudioRound();
       if (action.type === "factory-reset") {
         personalTracks = [];
         themeDraft = undefined;
+        musicDraft = undefined;
+        audio.stopMusic();
         autoSaveStatus("默认设置已恢复");
       }
-      applyStoredSound(action.type === "sound" && Object.hasOwn(action, "musicEnabled"));
+      applyStoredSound();
       const editingVisibleSettings = settings.open && (
         (action.type === "save-awards" && settingsTab === "awards") ||
         (action.type === "save-batches" && settingsTab === "order") ||
@@ -540,7 +557,10 @@
       busy = false;
       scene();
     }
-    if (!updated) void refresh();
+    if (!updated || refreshAfterChange) {
+      refreshAfterChange = false;
+      void refresh();
+    }
     return updated;
   }
 
@@ -562,7 +582,9 @@
     }
     if (frame.phase === "spinning" || frame.phase === "hold") return;
     const unlocked = frame.phase === "preview" && audio ? audio.unlockEffects().catch(() => {}) : Promise.resolve();
-    audio?.enableMusicFromGesture();
+    if (frame.phase === "opening" || frame.phase === "preview") {
+      void audio?.startMusic(currentSound(), resolveTrack);
+    }
     const updated = await change({
       type: "advance",
       expectedScene: { phase: frame.phase, stepId: frame.step?.id, roundId: session.scene.roundId },
@@ -709,13 +731,12 @@
     if (!repository || projector) return;
     try {
       personalTracks = await repository.listTracks();
-      if (settings.open && settingsTab === "sound") renderTrackOptions();
+      if (settings.open && settingsTab === "sound") renderTrackOptions(currentSound().trackId);
     } catch { /* The bundled tracks remain available. */ }
   }
 
   async function importTracks(input) {
     if (!repository) return;
-    audio.enableMusicFromGesture();
     const files = [...input.files].filter((file) => /\.mp3$/i.test(file.name) && file.size > 0);
     input.value = "";
     if (!files.length) {
@@ -727,9 +748,8 @@
       await repository.saveTracks(tracks);
       await refreshTracks();
       renderTrackOptions(tracks[0].id);
-      find("music-enabled").checked = true;
       queueMusicSave();
-      notice(repository.persistentTracks ? "已添加并自动启用 " + tracks.length + " 首 MP3。" : "曲目已加入当前窗口并自动启用。");
+      notice(repository.persistentTracks ? "已添加 " + tracks.length + " 首 MP3。" : "曲目已加入当前窗口。");
     } catch (error) {
       notice(error.message || "未能保存曲目，请重试。", true);
     }
@@ -756,17 +776,25 @@
       if (model.inProgress(model.sessionOf(state))) return;
       try { await audio.previewEffects(); } catch { notice("此浏览器无法播放音效。", true); }
     });
+    const musicSwitch = find("music-enabled");
     const musicSlider = find("music-volume");
     find("music-track").addEventListener("change", (event) => {
-      find("music-enabled").checked = Boolean(event.target.value);
+      if (!event.target.value) musicSwitch.checked = false;
       queueMusicSave();
     });
-    find("music-enabled").addEventListener("change", queueMusicSave);
+    const setMusicPlayback = (enabled) => {
+      musicSwitch.checked = enabled;
+      queueMusicSave(enabled);
+      if (!musicSwitch.checked) channel?.postMessage({ stopMusic: true });
+    };
+    musicSwitch.addEventListener("change", () => setMusicPlayback(musicSwitch.checked));
+    find("play-music").addEventListener("click", () => setMusicPlayback(true));
+    find("stop-music").addEventListener("click", () => setMusicPlayback(false));
     musicSlider.addEventListener("input", () => {
       find("music-percent").textContent = musicSlider.value + "%";
-      if (find("music-enabled").checked) audio.setVolume(Number(musicSlider.value) / 100);
+      audio.setVolume(Number(musicSlider.value) / 100);
     });
-    musicSlider.addEventListener("change", queueMusicSave);
+    musicSlider.addEventListener("change", () => queueMusicSave());
     find("music-form").addEventListener("submit", (event) => {
       event.preventDefault();
       queueMusicSave();
@@ -777,21 +805,24 @@
     find("import-folder").addEventListener("change", (event) => importTracks(event.target));
   }
 
-  function queueMusicSave() {
-    const enabled = find("music-enabled").checked;
-    if (enabled && !find("music-track").value) {
+  function queueMusicSave(start = false) {
+    const trackId = find("music-track").value;
+    if (find("music-enabled").checked && !trackId) {
       find("music-enabled").checked = false;
       notice("请先选择一首背景音乐。", true);
-      return;
     }
-    if (!enabled) audio.stopMusic();
-    audio.enableMusicFromGesture();
-    scheduleAutoSave("sound-music", () => ({
+    const action = {
       type: "sound",
-      trackId: find("music-track").value,
+      trackId,
       musicEnabled: find("music-enabled").checked,
       musicVolume: Number(find("music-volume").value) / 100,
-    }), 0);
+    };
+    musicDraft = action;
+    const sound = currentSound();
+    savedSoundKey = JSON.stringify(sound);
+    if (start && sound.musicEnabled) void audio.startMusic(sound, resolveTrack);
+    else void audio.apply(sound, resolveTrack);
+    scheduleAutoSave("sound-music", action, 0);
   }
 
   function clearPeopleForm() {
@@ -1047,7 +1078,6 @@
     if (audio) {
       wireSettings();
       const armAudio = () => {
-        audio.enableMusicFromGesture();
         const session = model.sessionOf(state);
         if (ownedRound && ownedRound === model.roundOf(session)?.id && model.inProgress(session) && audio.context?.state !== "running") {
           void audio.unlockEffects().then(scene, () => {});
@@ -1055,6 +1085,10 @@
       };
       document.addEventListener("pointerdown", armAudio, { passive: true });
       document.addEventListener("keydown", armAudio);
+      globalThis.addEventListener("pagehide", () => {
+        audio.stopMusic();
+        audio.stopEffects();
+      });
       try { ownedRound = sessionStorage.getItem(soundRoundKey); } catch { /* Audio ownership is optional on reload. */ }
     }
     scene();
@@ -1078,7 +1112,10 @@
     if ("BroadcastChannel" in window) {
       try {
         channel = new BroadcastChannel(syncKey);
-        channel.addEventListener("message", refresh);
+        channel.addEventListener("message", (event) => {
+          if (event.data?.stopMusic) audio?.stopMusic();
+          else void refresh();
+        });
       } catch { /* The storage event and polling can still sync the stage. */ }
     }
     window.addEventListener("storage", (event) => {

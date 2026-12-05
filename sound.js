@@ -16,19 +16,19 @@
       this.output = null;
       this.tones = new Set();
       this.lastSpin = "";
-      this.playbackAllowed = false;
+      this.musicRequested = false;
       this.prefs = model.initialState().sound;
       this.trackSource = "";
-      this.trackName = "";
       this.objectURL = "";
       this.changeToken = 0;
+      this.releaseMusic = null;
       this.underlay = false;
       this.music = new Audio();
       this.music.loop = true;
       this.music.preload = "none";
-      this.music.addEventListener("playing", () => this.reportMusic("正在播放 · " + this.trackName));
+      this.music.disableRemotePlayback = true;
       this.music.addEventListener("error", () => {
-        if (this.prefs.musicEnabled) this.reportMusic("曲目无法播放，请重新选曲。");
+        if (this.musicRequested && this.music.error) this.stopMusic("曲目无法播放，请检查 MP3 文件");
       });
     }
 
@@ -36,74 +36,90 @@
       this.onMusicStatus(message);
     }
 
-    enableMusicFromGesture() {
-      if (this.playbackAllowed) return;
-      this.playbackAllowed = true;
-      if (this.prefs.musicEnabled && this.prefs.trackId === this.trackSource) void this.playMusic();
+    startMusic(prefs, resolveTrack) {
+      if (!prefs.musicEnabled || !prefs.trackId) return;
+      this.musicRequested = true;
+      return this.apply(prefs, resolveTrack);
     }
 
-    async playMusic() {
-      if (!this.prefs.musicEnabled || !this.trackSource || !this.music.getAttribute("src")) return;
-      if (!this.playbackAllowed) {
-        this.reportMusic("曲目已就绪，操作页面后可播放。");
-        return;
-      }
-      try {
-        await this.music.play();
-      } catch (error) {
-        if (!this.prefs.musicEnabled) return;
-        if (error.name === "NotAllowedError") {
-          this.playbackAllowed = false;
-          this.reportMusic("点击页面任意位置即可播放背景音乐。");
-        } else if (error.name !== "AbortError") {
-          this.reportMusic("曲目无法播放，请检查 MP3 文件。");
-        }
-      }
-    }
-
-    async apply(prefs, resolveTrack) {
-      const selection = prefs.trackId;
-      this.prefs = prefs;
+    apply(prefs, resolveTrack) {
+      this.prefs = { ...prefs };
       this.setEffectVolume();
       this.setVolume();
-      if (!prefs.musicEnabled || !selection) {
-        this.changeToken++;
-        this.music.pause();
-        this.reportMusic("背景音乐已关闭");
+      if (!prefs.musicEnabled || !prefs.trackId) {
+        this.stopMusic("背景音乐已关闭");
         return;
       }
-      if (this.trackSource === selection) {
-        if (this.music.paused) await this.playMusic();
+      if (!this.musicRequested) {
+        this.reportMusic("曲目已就绪 · 点击播放");
         return;
       }
-      const token = ++this.changeToken;
-      this.music.pause();
+      if (this.trackSource === prefs.trackId) return;
+      this.clearMusic();
+      this.trackSource = prefs.trackId;
+      const token = this.changeToken;
+      const play = () => this.loadMusic(prefs.trackId, resolveTrack, token);
       this.reportMusic("正在读取曲目");
-      let track;
-      try { track = await resolveTrack(selection); } catch { track = null; }
-      if (token !== this.changeToken) return;
-      if (!track) {
-        this.reportMusic("找不到所选曲目，请重新添加或选曲。");
-        return;
+      const locks = globalThis.window?.navigator.locks;
+      if (!locks) return play();
+      return locks.request("winter-dance-lottery:music", { ifAvailable: true }, async (lock) => {
+        if (token !== this.changeToken) return;
+        if (!lock) {
+          this.stopMusic("另一个抽奖窗口正在播放");
+          return;
+        }
+        const released = new Promise((resolve) => { this.releaseMusic = resolve; });
+        await play();
+        await released;
+      }).catch(() => {
+        if (token === this.changeToken) this.stopMusic("播放器暂不可用，请重新播放");
+      });
+    }
+
+    async loadMusic(selection, resolveTrack, token) {
+      try {
+        let track = resolveTrack(selection);
+        if (track?.then) track = await track;
+        if (token !== this.changeToken) return;
+        if (!track) {
+          this.stopMusic("找不到所选曲目，请重新添加或选曲");
+          return;
+        }
+        this.objectURL = track.blob ? URL.createObjectURL(track.blob) : "";
+        this.music.src = this.objectURL || track.src;
+        await this.music.play();
+        if (token === this.changeToken) this.reportMusic("正在播放 · " + track.name);
+      } catch (error) {
+        if (token !== this.changeToken) return;
+        this.stopMusic(error.name === "NotAllowedError"
+          ? "浏览器拦截了播放，请点击「播放」"
+          : "曲目无法播放，请检查 MP3 文件");
+      }
+    }
+
+    clearMusic() {
+      this.changeToken++;
+      if (this.music.hasAttribute("src")) {
+        this.music.pause();
+        this.music.removeAttribute("src");
+        this.music.load();
       }
       if (this.objectURL) URL.revokeObjectURL(this.objectURL);
-      this.objectURL = track.blob ? URL.createObjectURL(track.blob) : "";
-      this.trackName = track.name;
-      this.trackSource = selection;
-      this.music.src = this.objectURL || track.src;
-      this.music.load();
-      await this.playMusic();
+      this.objectURL = "";
+      this.trackSource = "";
+      this.releaseMusic?.();
+      this.releaseMusic = null;
     }
 
     setVolume(volume = this.prefs.musicVolume) {
+      this.prefs.musicVolume = volume;
       this.music.volume = volume * (this.underlay ? .58 : 1);
     }
 
-    stopMusic() {
-      this.prefs = { ...this.prefs, musicEnabled: false };
-      this.changeToken++;
-      this.music.pause();
-      this.reportMusic("背景音乐已关闭");
+    stopMusic(status = "背景音乐已停止") {
+      this.musicRequested = false;
+      this.clearMusic();
+      this.reportMusic(status);
     }
 
     setUnderlay(active) {

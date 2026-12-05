@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080f20">
+  <meta name="application-version" content="1.1">
   <meta name="description" content="北京大学学生舞蹈团「冬序·舞间」舞蹈沙龙现场抽奖">
   <title>冬序·舞间 · 现场抽奖</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=1.1">
   <link rel="preload" href="font/方正兰亭超细黑简体.TTF" as="font" type="font/ttf" crossorigin>
   <link rel="preload" as="image" href="assets/moon-stage.png">
   <link rel="preload" as="image" href="assets/dialog-frame.png">
-  <script src="model.js" defer></script>
-  <script src="stage.js" defer></script>
-  <script src="sound.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="model.js?v=1.1" defer></script>
+  <script src="stage.js?v=1.1" defer></script>
+  <script src="sound.js?v=1.1" defer></script>
+  <script src="app.js?v=1.1" defer></script>
 </head>
 <body>
   <main class="theatre" aria-label="抽奖舞台" aria-describedby="stage-keys">
@@ -194,7 +195,13 @@
               </label>
               <label class="range-label" for="music-volume">背景音乐音量 <output id="music-percent" for="music-volume">35%</output></label>
               <input type="range" id="music-volume" min="0" max="100" value="35">
-              <div class="form-footer"><p class="hint" id="music-status" role="status">背景音乐已关闭</p></div>
+              <div class="form-footer">
+                <div class="music-controls" role="group" aria-label="背景音乐播放控制">
+                  <button type="button" class="secondary-button" id="play-music">播放</button>
+                  <button type="button" class="secondary-button" id="stop-music">停止</button>
+                </div>
+                <p class="hint" id="music-status" role="status">播放器未启动</p>
+              </div>
             </form>
             <div class="import-actions">
               <button type="button" class="secondary-button" id="import-files-button">添加 MP3</button>
