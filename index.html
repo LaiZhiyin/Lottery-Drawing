@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#080f20">
-  <meta name="application-version" content="1.1">
+  <meta name="application-version" content="1.3">
   <meta name="description" content="北京大学学生舞蹈团「冬序·舞间」舞蹈沙龙现场抽奖">
   <title>冬序·舞间 · 现场抽奖</title>
-  <link rel="stylesheet" href="style.css?v=1.1">
+  <link rel="stylesheet" href="style.css?v=1.3.2">
   <link rel="preload" href="font/方正兰亭超细黑简体.TTF" as="font" type="font/ttf" crossorigin>
   <link rel="preload" as="image" href="assets/moon-stage.png">
   <link rel="preload" as="image" href="assets/dialog-frame.png">
-  <script src="model.js?v=1.1" defer></script>
-  <script src="stage.js?v=1.1" defer></script>
-  <script src="sound.js?v=1.1" defer></script>
-  <script src="app.js?v=1.1" defer></script>
+  <script src="model.js?v=1.3" defer></script>
+  <script src="sphere.js?v=1.3.2" defer></script>
+  <script src="stage.js?v=1.3" defer></script>
+  <script src="sound.js?v=1.2" defer></script>
+  <script src="app.js?v=1.3" defer></script>
 </head>
 <body>
   <main class="theatre" aria-label="抽奖舞台" aria-describedby="stage-keys">
@@ -67,6 +68,28 @@
         </div>
       </section>
 
+      <section class="stage-sphere" id="sphere-scene" aria-labelledby="sphere-award" hidden>
+        <div class="sphere-field" id="sphere-field" aria-hidden="true">
+          <div class="sphere-grid"></div>
+          <div class="sphere-nodes" id="sphere-nodes"></div>
+        </div>
+        <div class="sphere-info">
+          <p class="round-index" id="sphere-index"></p>
+          <h2 class="stage-award" id="sphere-award"></h2>
+          <p class="stage-gift" id="sphere-gift" hidden></p>
+          <p class="stage-progress" id="sphere-progress"></p>
+          <button class="opening-start" id="start-sphere" type="button">开始本轮抽奖</button>
+          <p class="stage-guidance" id="sphere-guidance">按空格或点击按钮</p>
+        </div>
+        <div class="sphere-reveal" id="sphere-reveal" hidden aria-hidden="true">
+          <div class="sphere-halo"></div>
+          <div class="sphere-winner">
+            <img id="sphere-winner-avatar" alt="" width="160" height="160">
+            <p id="sphere-winner-name"></p>
+          </div>
+        </div>
+      </section>
+
       <section class="stage-content stage-panel framed-surface stage-round-result" id="round-result" aria-labelledby="round-award" hidden>
         <header class="draw-head">
           <p class="round-index" id="result-index"></p>
@@ -103,6 +126,7 @@
     </header>
     <div class="major-tabs" id="settings-tabs" role="tablist" aria-label="设置分类">
       <button type="button" id="tab-awards" role="tab" aria-controls="panel-awards" aria-selected="true" data-tab="awards">奖项设置</button>
+      <button type="button" id="tab-draw" role="tab" aria-controls="panel-draw" aria-selected="false" tabindex="-1" data-tab="draw">抽奖设置</button>
       <button type="button" id="tab-order" role="tab" aria-controls="panel-order" aria-selected="false" tabindex="-1" data-tab="order">顺序设置</button>
       <button type="button" id="tab-people" role="tab" aria-controls="panel-people" aria-selected="false" tabindex="-1" data-tab="people">名单设置</button>
       <button type="button" id="tab-speed" role="tab" aria-controls="panel-speed" aria-selected="false" tabindex="-1" data-tab="speed">速度设置</button>
@@ -154,6 +178,16 @@
         <p class="empty-state" id="empty-people" hidden>把名单粘贴到上方，或逐个加入姓名。</p>
       </section>
 
+      <section id="panel-draw" role="tabpanel" aria-labelledby="tab-draw" hidden>
+        <div class="settings-card">
+          <h3>开奖动画</h3>
+          <div class="speed-options draw-mode-options" role="radiogroup" aria-label="开奖动画">
+            <label><input type="radio" name="draw-mode" value="reel" checked data-lock><span>名字栏滚动模式</span><small>名单依次滚过名字栏</small></label>
+            <label><input type="radio" name="draw-mode" value="sphere" data-lock><span>名字球滚动模式</span><small>头像随球转动，中奖后移到中央</small></label>
+          </div>
+        </div>
+      </section>
+
       <section id="panel-speed" role="tabpanel" aria-labelledby="tab-speed" hidden>
         <form id="speed-form" class="speed-settings">
           <section class="settings-card speed-stay-card">
@@ -165,7 +199,7 @@
           </section>
           <section class="settings-card speed-choice-card">
             <h3>抽奖动画速度</h3>
-            <p class="hint">设定名字轮盘从开始滚动到缓缓落定的时长。</p>
+            <p class="hint">调节名字栏的滚动时长或名字球的转速。名字球每位固定旋转 3 秒。</p>
             <div class="speed-options" role="radiogroup" aria-label="抽奖动画速度">
               <label><input type="radio" name="animation-speed" value="slow" data-lock><span>慢速</span><small>舒缓</small></label>
               <label><input type="radio" name="animation-speed" value="medium" data-lock><span>中等</span><small>从容</small></label>

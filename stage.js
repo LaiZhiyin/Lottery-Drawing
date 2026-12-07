@@ -55,6 +55,8 @@
       this.opening = find("opening-scene");
       this.brief = find("round-overview");
       this.draw = find("draw-scene");
+      this.sphere = find("sphere-scene");
+      this.nameSphere = new globalThis.LotteryNameSphere();
       this.roundResult = find("round-result");
       this.total = find("total-scene");
       this.reel = find("reel");
@@ -190,6 +192,23 @@
       this.announcement.textContent = round.awardName + "，本轮获奖人 " + round.winners.map((person) => person.name).join("、");
     }
 
+    showSphere(session, round, frame, index) {
+      const preview = frame.phase === "preview";
+      const spinning = frame.phase === "spinning";
+      const award = preview ? frame : round;
+      find("sphere-index").textContent = index;
+      stageText("sphere-award", award.awardName);
+      setGift("sphere-gift", award.prize);
+      const progress = preview ? "本轮抽取 " + frame.count + " 位"
+        : (spinning ? "正在抽取 " + (frame.index + 1) : "已揭晓 " + frame.shown) + " / " + round.winners.length + " 位";
+      find("sphere-progress").textContent = progress;
+      find("start-sphere").hidden = !preview;
+      find("sphere-guidance").hidden = !preview;
+      const winner = frame.phase === "hold" ? round.winners[frame.index].name : "";
+      this.announcement.textContent = [index, award.awardName, award.prize, progress, winner].filter(Boolean).join("，");
+      this.nameSphere.show(session, round, frame);
+    }
+
     showAllWinners(session) {
       let total = 0;
       const groups = session.awards.map((award) => {
@@ -258,19 +277,23 @@
       const stepId = frame.step?.id ?? round?.stepId;
       const position = session.plan.findIndex((item) => item.id === stepId);
       const index = position < 0 ? "" : "第 " + (position + 1) + " / " + session.plan.length + " 轮";
-      const panel = {
+      const showSphere = phase === "preview" ? session.drawSettings?.mode === "sphere"
+        : (phase === "spinning" || phase === "hold") && round?.mode === "sphere";
+      const panel = showSphere ? this.sphere : {
         opening: this.opening, preview: this.brief, spinning: this.draw, hold: this.draw,
         "round-result": this.roundResult, "grand-result": this.total,
       }[phase];
       const panelChanged = panel.hidden || !this.lastKey;
-      for (const scene of [this.opening, this.brief, this.draw, this.roundResult, this.total]) {
+      for (const scene of [this.opening, this.brief, this.draw, this.sphere, this.roundResult, this.total]) {
         scene.hidden = scene !== panel;
       }
+      if (!showSphere) this.nameSphere.stop();
       this.root.dataset.phase = phase;
       this.root.dataset.premier = String(Boolean(frame.premier || round?.premier));
       this.root.dataset.wide = String(phase === "round-result" && round.winners.length > 8);
       this.grid.dataset.dense = String(phase === "round-result" && round.winners.length > 18);
-      if (phase === "opening") {
+      if (showSphere) this.showSphere(session, round, frame, index);
+      else if (phase === "opening") {
         this.glow?.cancel();
         this.showOpening(session);
       }

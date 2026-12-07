@@ -23,6 +23,16 @@ class AudioStub {
 globalThis.Audio = AudioStub;
 require("../sound.js");
 
+test("includes Heartbeat-Groove in the bundled background music choices", () => {
+  const track = globalThis.LotterySound.BUNDLED_TRACKS.find(({ id }) => id === "heartbeat-groove");
+
+  assert.deepEqual(track, {
+    id: "heartbeat-groove",
+    name: "Heartbeat-Groove",
+    src: "mp3/Heartbeat-Groove.mp3",
+  });
+});
+
 test("applies background music disable and volume changes to the active player", async () => {
   const statuses = [];
   const audio = new globalThis.LotterySound.StageAudio((status) => statuses.push(status));

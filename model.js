@@ -3,6 +3,7 @@
 
   const SPIN_MS = 4200;
   const HOLD_MS = 2000;
+  const SPHERE_SPIN_MS = 3000;
   const SPIN_SPEEDS = { slow: 6800, medium: 5400, fast: 4200, ultra: 3000 };
   const WHEEL_STEPS = 27;
   const MAX_QUOTA = 250;
@@ -68,7 +69,7 @@
     const awards = DEFAULTS.map((award) => ({ ...award }));
     return {
       id: id(), awards, plan: defaultPlan(awards), rounds: [], scene: { kind: "opening" },
-      drawSettings: { holdSeconds: 2, animationSpeed: "fast" },
+      drawSettings: { holdSeconds: 2, animationSpeed: "fast", mode: "reel" },
       participants: DEMO_NAMES.map((name, index) => ({ id: "demo-" + (index + 1), name })),
     };
   }
@@ -286,6 +287,8 @@
     const step = currentStep(session);
     if (stepId !== step.id) throw new Error("轮次已更新，请核对顺序后再按空格。");
     const award = awardOf(session, step.awardId);
+    const mode = session.drawSettings?.mode ?? "reel";
+    const animationSpeed = session.drawSettings?.animationSpeed ?? "fast";
     const people = eligiblePeople(session);
     const candidates = people.slice();
     for (let index = 0; index < step.count; index++) {
@@ -296,7 +299,8 @@
       id: id(), stepId: step.id, awardId: award.id, awardName: award.name, prize: award.prize,
       premier: award.id === session.awards[0].id, candidates, winners: people.slice(0, step.count),
       startedAt: now,
-      spinMs: SPIN_SPEEDS[session.drawSettings?.animationSpeed] ?? SPIN_MS,
+      mode, animationSpeed,
+      spinMs: mode === "sphere" ? SPHERE_SPIN_MS : (SPIN_SPEEDS[animationSpeed] ?? SPIN_MS),
       holdMs: Math.max(1, Math.min(5, Number(session.drawSettings?.holdSeconds) || 2)) * 1000,
     };
     session.rounds.push(round);
@@ -603,7 +607,12 @@
         const speed = action.animationSpeed;
         if (!Number.isInteger(seconds) || seconds < 1 || seconds > 5) throw new Error("名字停留时间须为 1 至 5 秒。");
         if (!Object.hasOwn(SPIN_SPEEDS, speed)) throw new Error("请选择有效的抽奖动画速度。");
-        session.drawSettings = { holdSeconds: seconds, animationSpeed: speed };
+        session.drawSettings = { ...session.drawSettings, holdSeconds: seconds, animationSpeed: speed };
+        break;
+      }
+      case "draw-mode": {
+        if (action.mode !== "reel" && action.mode !== "sphere") throw new Error("请选择有效的抽奖模式。");
+        session.drawSettings = { ...session.drawSettings, mode: action.mode };
         break;
       }
       case "add-names":

@@ -342,6 +342,11 @@
     if (settingsTab === "awards") renderAwards(session, options.clear !== "awards");
     if (settingsTab === "people") renderPeople(session);
     if (settingsTab === "speed") speedFields(session);
+    if (settingsTab === "draw") {
+      for (const choice of find("panel-draw").querySelectorAll("input")) {
+        choice.checked = choice.value === (session.drawSettings?.mode ?? "reel");
+      }
+    }
     if (settingsTab === "order") {
       renderQueue(session, now);
       renderBatchFields(session, options.clear !== "batches");
@@ -547,7 +552,7 @@
           music: action.type === "sound" && Object.hasOwn(action, "musicEnabled"),
         });
       }
-      if (["sound", "save-theme", "save-awards", "save-batches", "draw-settings", "move-step", "add-award", "remove-award"].includes(action.type)) {
+      if (["sound", "save-theme", "save-awards", "save-batches", "draw-settings", "draw-mode", "move-step", "add-award", "remove-award"].includes(action.type)) {
         autoSaveStatus("设置已自动保存");
       }
       publish();
@@ -893,6 +898,9 @@
     });
     wireQueue();
     wireSounds();
+    find("panel-draw").addEventListener("change", (event) => {
+      scheduleAutoSave("draw-mode", { type: "draw-mode", mode: event.target.value }, 0);
+    });
 
     const awardsForm = find("awards-form");
     const saveAwards = () => {
@@ -1074,6 +1082,9 @@
     document.addEventListener("keydown", shortcuts);
     find("start-show").addEventListener("click", () => {
       if (stage.root.dataset.phase === "opening") void advanceStage();
+    });
+    find("start-sphere").addEventListener("click", () => {
+      if (stage.root.dataset.phase === "preview") void advanceStage();
     });
     if (audio) {
       wireSettings();

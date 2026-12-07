@@ -7,6 +7,7 @@
     ["scenery", "美景仙音"],
     ["wasai", "你好哇塞"],
     ["brighter", "一切都在变好"],
+    ["heartbeat-groove", "Heartbeat-Groove"],
   ].map(([id, name]) => ({ id, name, src: "mp3/" + encodeURIComponent(name) + ".mp3" }));
 
   class StageAudio {
